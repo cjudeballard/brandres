@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Habit Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --card: #141416;
+      --card-done: #101810;
+      --border: #1e1e22;
+      --border-done: #1a2e1a;
+      --accent: #4ade80;
+      --accent-dim: rgba(74, 222, 128, 0.12);
+      --text: #d4d4d8;
+      --text-muted: #52525b;
+      --text-done: #3f3f46;
+      --radius: 18px;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 48px 20px 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 460px;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 36px;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.4px;
+    }
+
+    .header .sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 5px;
+      letter-spacing: 0.01em;
+    }
+
+    /* Habit cards */
+    .habit-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 20px 16px;
+      margin-bottom: 10px;
+      transition: border-color 0.25s ease, background 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .habit-card.done {
+      background: var(--card-done);
+      border-color: var(--border-done);
+    }
+
+    .habit-card .shine {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, transparent 60%, rgba(74,222,128,0.03) 100%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .habit-card.done .shine { opacity: 1; }
+
+    /* Top row */
+    .habit-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    /* Checkbox */
+    .cb-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .cb-box {
+      width: 30px;
+      height: 30px;
+      border: 2px solid #2a2a30;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cb-wrap:hover .cb-box {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .cb-box.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .cb-box.pop {
+      animation: checkPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes checkPop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.28); }
+      100% { transform: scale(1); }
+    }
+
+    .cb-svg {
+      opacity: 0;
+      transform: scale(0.4);
+      transition: opacity 0.18s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .cb-box.checked .cb-svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Ripple inside checkbox */
+    .cb-ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.35);
+      width: 0; height: 0;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      animation: ripple 0.45s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes ripple {
+      to { width: 64px; height: 64px; opacity: 0; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    /* Habit name */
+    .habit-name {
+      flex: 1;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      transition: color 0.25s;
+      line-height: 1.3;
+    }
+
+    .habit-card.done .habit-name {
+      color: var(--text-done);
+    }
+
+    /* Streak badge */
+    .streak-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+      transition: color 0.25s;
+    }
+
+    .streak-badge.zero {
+      color: #2a2a30;
+    }
+
+    .streak-badge .flame {
+      font-size: 14px;
+      line-height: 1;
+      animation: flamePulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.15); }
+    }
+
+    /* 7-day dots */
+    .days-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .day-pip {
+      flex: 1;
+      height: 4px;
+      border-radius: 4px;
+      background: #1e1e22;
+      transition: background 0.3s ease;
+      position: relative;
+    }
+
+    .day-pip.hit {
+      background: var(--accent);
+    }
+
+    .day-pip.today {
+      box-shadow: 0 0 0 1px rgba(74,222,128,0.35);
+    }
+
+    .day-pip.today.empty {
+      background: #2a2a30;
+    }
+
+    /* Day labels */
+    .days-labels {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 5px;
+    }
+
+    .day-label {
+      flex: 1;
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .day-label.today-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Progress footer */
+    .footer {
+      margin-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .progress-text {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .progress-text strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .progress-bar-wrap {
+      width: 120px;
+      height: 4px;
+      background: #1e1e22;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+      transition: width 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+    }
+
+    /* Floating particles */
+    .particle {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: particleFly 0.7s ease-out forwards;
+    }
+
+    @keyframes particleFly {
+      0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+    }
+
+    /* All-done banner */
+    .all-done-banner {
+      text-align: center;
+      padding: 18px;
+      margin-top: 8px;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, #0d200d, #0a1a0a);
+      border: 1px solid #1a3a1a;
+      font-size: 14px;
+      color: var(--accent);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .all-done-banner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Daily Habits</h1>
+    <div class="sub" id="date-label"></div>
+  </div>
+
+  <div id="habit-list"></div>
+
+  <div class="all-done-banner" id="all-done">
+    All done for today — great work.
+  </div>
+
+  <div class="footer">
+    <div class="progress-text">
+      <strong id="done-count">0</strong> / 5 completed
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function dateStrDaysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+const DAY_ABBR = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function dayAbbr(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return DAY_ABBR[d.getDay()];
+}
+
+// ─── data ─────────────────────────────────────────────────────────────────────
+
+const DEFAULTS = [
+  'Morning meditation',
+  'Exercise 30 min',
+  'Read 20 pages',
+  'Drink 2L of water',
+  'No screens after 9pm',
+];
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('ht_v1');
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {
+    habits: DEFAULTS.map((name, i) => ({ id: i, name, done: [] }))
+  };
+}
+
+function save(data) {
+  localStorage.setItem('ht_v1', JSON.stringify(data));
+}
+
+// ─── streak logic ─────────────────────────────────────────────────────────────
+
+function calcStreak(done) {
+  const set = new Set(done);
+  const today = todayStr();
+  let streak = 0;
+
+  // Walk back starting from today; if today not done start from yesterday
+  let start = set.has(today) ? 0 : 1;
+  for (let i = start; ; i++) {
+    if (set.has(dateStrDaysAgo(i))) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function last7(done) {
+  const set = new Set(done);
+  return Array.from({ length: 7 }, (_, i) => {
+    const daysAgo = 6 - i;
+    return {
+      date: dateStrDaysAgo(daysAgo),
+      hit: set.has(dateStrDaysAgo(daysAgo)),
+      isToday: daysAgo === 0,
+      label: dayAbbr(daysAgo),
+    };
+  });
+}
+
+// ─── particles ────────────────────────────────────────────────────────────────
+
+const COLORS = ['#4ade80','#86efac','#bbf7d0','#d1fae5','#ffffff'];
+
+function burst(x, y) {
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+    const dist  = 28 + Math.random() * 36;
+    const size  = 3 + Math.random() * 5;
+    p.style.cssText = [
+      `left:${x}px`, `top:${y}px`,
+      `width:${size}px`, `height:${size}px`,
+      `background:${COLORS[Math.floor(Math.random()*COLORS.length)]}`,
+      `--dx:${(Math.cos(angle)*dist).toFixed(1)}px`,
+      `--dy:${(Math.sin(angle)*dist).toFixed(1)}px`,
+      `animation-duration:${0.5 + Math.random()*0.3}s`,
+    ].join(';');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
+// ─── render ───────────────────────────────────────────────────────────────────
+
+let appData = loadData();
+
+function render() {
+  const today = todayStr();
+  const list  = document.getElementById('habit-list');
+  list.innerHTML = '';
+
+  let doneCount = 0;
+
+  appData.habits.forEach(habit => {
+    const isToday = habit.done.includes(today);
+    if (isToday) doneCount++;
+
+    const streak = calcStreak(habit.done);
+    const days   = last7(habit.done);
+
+    const card = document.createElement('div');
+    card.className = `habit-card${isToday ? ' done' : ''}`;
+    card.innerHTML = `
+      <div class="shine"></div>
+      <div class="habit-top">
+        <div class="cb-wrap" data-id="${habit.id}">
+          <div class="cb-box${isToday ? ' checked' : ''}">
+            <svg class="cb-svg" width="14" height="11" viewBox="0 0 14 11" fill="none">
+              <polyline points="1.5,5.5 5.5,9.5 12.5,1.5"
+                stroke="#0d0d0f" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+        <div class="habit-name">${habit.name}</div>
+        <div class="streak-badge${streak === 0 ? ' zero' : ''}">
+          ${streak > 0 ? '<span class="flame">🔥</span>' : ''}
+          ${streak}d
+        </div>
+      </div>
+      <div class="days-labels">
+        ${days.map(d => `<div class="day-label${d.isToday ? ' today-label' : ''}">${d.label}</div>`).join('')}
+      </div>
+      <div class="days-row">
+        ${days.map(d =>
+          `<div class="day-pip${d.hit ? ' hit' : ' empty'}${d.isToday ? ' today' : ''}"></div>`
+        ).join('')}
+      </div>
+    `;
+
+    // Toggle handler
+    card.querySelector('.cb-wrap').addEventListener('click', function(e) {
+      const box = this.querySelector('.cb-box');
+      const wasChecked = habit.done.includes(today);
+
+      if (!wasChecked) {
+        habit.done.push(today);
+        box.classList.add('checked');
+        box.classList.remove('pop');
+        void box.offsetWidth; // reflow to restart animation
+        box.classList.add('pop');
+
+        // Ripple
+        const rip = document.createElement('div');
+        rip.className = 'cb-ripple';
+        box.appendChild(rip);
+        setTimeout(() => rip.remove(), 500);
+
+        // Particle burst from checkbox center
+        const r = box.getBoundingClientRect();
+        burst(r.left + r.width/2, r.top + r.height/2);
+      } else {
+        habit.done = habit.done.filter(d => d !== today);
+      }
+
+      save(appData);
+      render();
+    });
+
+    list.appendChild(card);
+  });
+
+  // Progress
+  document.getElementById('done-count').textContent = doneCount;
+  document.getElementById('progress-bar').style.width = `${(doneCount / 5) * 100}%`;
+
+  const banner = document.getElementById('all-done');
+  if (doneCount === 5) banner.classList.add('show');
+  else banner.classList.remove('show');
+}
+
+// ─── date label ───────────────────────────────────────────────────────────────
+
+(function() {
+  const d = new Date();
+  const label = d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+  document.getElementById('date-label').textContent = label;
+})();
+
+// ─── init ─────────────────────────────────────────────────────────────────────
+
+render();
+</script>
+</body>
+</html>
